@@ -67,14 +67,27 @@ RepoRound bridges that gap by letting you practice real repository debugging loc
 | --- | ---: | ---: | ---: | --- |
 | Shipping Rate Bug | 20 min | 8/16 | 16/16 | Fix shipping charges at weight boundaries |
 | Broken Shopping Cart | 30 min | 5/14 | 14/14 | Quantities, discounts and rounding |
+| Movie Release Alerts | 35 min | 8/15 | 15/15 | Deduplicate deliveries and isolate unread counts |
+| Missing Ticket Comments | 40 min | 5/17 | 17/17 | Persist replies and scope edits to the right ticket |
 | Express Order Management API | 45 min | 4/13 | 13/13 | Validation, HTTP status codes and retries |
 | React Infinite Product Search | 50 min | 5/13 | 13/13 | Stale responses, debounce and pagination |
+| Recurring Wallet Payments | 55 min | 10/17 | 17/17 | Catch up scheduled debits in order and retry unpaid bills |
 | Inventory Reservation System | 60 min | 6/13 | 13/13 | Atomic reservations and expiry |
 | Mini Job Queue | 75 min | 6/14 | 14/14 | Bounded concurrency, priority and retries |
 
 The React exercise uses a TypeScript view with a JavaScript controller; its checks target the controller. Development reference solutions live in `challenges/<slug>/reference`, while the workspace and mentor only receive the starter files and public test definitions.
 
 ---
+
+## Amazon OA practice
+
+Search for **Amazon** on the homepage or choose **Amazon OA practice** in the challenge library’s Category filter. Each exercise includes a broken JavaScript service, a Node.js preview server, three worked examples, editable test cases and a reference repair.
+
+These are original practice exercises. Public reports informed the topics. The code, rules, test data and timing are RepoRound’s own. Amazon has not supplied or endorsed this material.
+
+- **Movie Release Alerts** draws on reports of [movie notification bugs](https://www.reddit.com/r/amazonsdeprep/comments/1yfz0zn/amazon_oa/) and [incorrect unread counts](https://cowinx.com/interviews/amazon-sde-oa-ai-repository-task).
+- **Missing Ticket Comments** follows [community descriptions of an issue tracker losing comments](https://www.reddit.com/r/leetcode/comments/1xt70p6/does_concurrency_control_and_thread_safety_ever/).
+- **Recurring Wallet Payments** takes its theme from [a candidate’s report of payment scheduling bugs](https://www.reddit.com/r/FAANGrecruiting/comments/1xs2hkl/amazon_ai_assisted_oa/).
 
 ## Start on your laptop
 
@@ -89,7 +102,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). On Windows, run `npm.cmd` if PowerShell blocks npm scripts. The initial installation downloads packages and copies Monaco assets into `public/vs`.
 
-Without MongoDB configured, the single-process file adapter stores records locally in `.data/store`. The six built-in challenges load automatically, and you can optionally run `npm run seed` to materialize their first versions.
+Without MongoDB configured, the single-process file adapter stores records locally in `.data/store`. The built-in challenges load automatically, and you can optionally run `npm run seed` to materialize their first versions.
 
 ---
 

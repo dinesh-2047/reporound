@@ -1,0 +1,222 @@
+{
+  "slug": "wallet-schedule",
+  "title": "Recurring Wallet Payments",
+  "description": "A billing worker restarted after a weekend outage. It missed some instalments, charged a paused plan and moved an unpaid bill forward. Reconcile the wallet without double charging on retries.",
+  "difficulty": "Hard",
+  "stack": [
+    "JavaScript",
+    "Node.js"
+  ],
+  "category": [
+    "Backend",
+    "Bug Fixing",
+    "Amazon OA practice"
+  ],
+  "minutes": 55,
+  "entry": "src/billing.js",
+  "requirements": [
+    "settle(balance, plans, today) returns {balance, plans, charges}. Balance and prices are integer cents. Each plan has a unique string id, due day, positive interval every, positive cents and optional paused flag. Days and intervals are integers.",
+    "Process all unpaused instalments due on or before today, earliest due first. Break ties by original plan order. Keep the returned plans in input order.",
+    "For each affordable instalment subtract cents, append {id, day: due, cents} to charges, then advance due by every from its previous value. Catch up multiple periods when needed.",
+    "Leave unpaid instalments due for retry. Continue with other affordable plans. Never overdraw or change paused plans.",
+    "Do not mutate the inputs. Calling settle again with the returned balance and plans on the same day must produce an empty charges array."
+  ],
+  "hints": [
+    "Trace the worker with one plan due exactly today and another due three periods ago.",
+    "Track the next scheduled day for each plan. Does a failed debit move that day? Which day belongs on a receipt?",
+    "Copy the plans. Repeatedly choose the earliest affordable due plan, preserving input order on ties. Balance only decreases, so an unaffordable bill can wait until the next call."
+  ],
+  "explanation": "The worker processed each plan once and advanced dates from today even after a failed charge. Pick the earliest affordable occurrence, debit it, then advance only its scheduled date. A second run finds no remaining affordable instalments.",
+  "version": 1,
+  "published": true,
+  "start": "npm start",
+  "install": "",
+  "test": "npm test",
+  "allowAI": true,
+  "locked": [
+    "README.md",
+    "package.json",
+    "checks.mjs"
+  ],
+  "tests": [
+    {
+      "name": "Due today",
+      "requirement": 2,
+      "expression": "m.settle(50,[{'id':'a','due':2,'every':3,'cents':50}],2).balance",
+      "expected": 0,
+      "group": "Core",
+      "example": {
+        "input": "const plan = { id: 'a', due: 2, every: 3, cents: 50 }\nsettle(50,[plan],2).balance",
+        "starter": 50,
+        "note": "The wallet has exactly enough to pay the bill due on day 2.",
+        "order": 0
+      }
+    },
+    {
+      "name": "Catch up after downtime",
+      "requirement": 3,
+      "expression": "m.settle(180,[{'id':'a','due':2,'every':3,'cents':50}],8).charges.map(c => c.day)",
+      "expected": [
+        2,
+        5,
+        8
+      ],
+      "group": "Core",
+      "example": {
+        "input": "const plan = { id: 'a', due: 2, every: 3, cents: 50 }\nsettle(180,[plan],8).charges.map(c => c.day)",
+        "starter": [
+          8
+        ],
+        "note": "The three scheduled days are 2, 5 and 8. Each charge keeps its own date.",
+        "order": 1
+      }
+    },
+    {
+      "name": "Retry without funds",
+      "requirement": 4,
+      "expression": "m.settle(10,[{'id':'a','due':2,'every':3,'cents':50}],4).plans[0].due",
+      "expected": 2,
+      "group": "Core",
+      "example": {
+        "input": "const plan = { id: 'a', due: 2, every: 3, cents: 50 }\nsettle(10,[plan],4).plans[0].due",
+        "starter": 7,
+        "note": "The wallet cannot pay 50 cents. The original due day must remain 2.",
+        "order": 2
+      }
+    },
+    {
+      "name": "Interleave two plans",
+      "requirement": 2,
+      "expression": "m.settle(160,[{'id':'a','due':2,'every':3,'cents':50},{'id':'b','due':3,'every':2,'cents':30}],5).charges",
+      "expected": [
+        {
+          "id": "a",
+          "day": 2,
+          "cents": 50
+        },
+        {
+          "id": "b",
+          "day": 3,
+          "cents": 30
+        },
+        {
+          "id": "a",
+          "day": 5,
+          "cents": 50
+        },
+        {
+          "id": "b",
+          "day": 5,
+          "cents": 30
+        }
+      ],
+      "group": "Core"
+    },
+    {
+      "name": "Earliest affordable bill wins",
+      "requirement": 2,
+      "expression": "m.settle(55,[{'id':'b','due':3,'every':2,'cents':30},{'id':'a','due':2,'every':3,'cents':50}],4).charges.map(c=>c.id)",
+      "expected": [
+        "a"
+      ],
+      "group": "Core"
+    },
+    {
+      "name": "Preserve order on ties",
+      "requirement": 2,
+      "expression": "m.settle(50,[{'id':'z','due':2,'every':3,'cents':50},{'id':'a','due':2,'every':3,'cents':50}],3).charges.map(c=>c.id)",
+      "expected": [
+        "z"
+      ],
+      "group": "Regression"
+    },
+    {
+      "name": "Paused plan",
+      "requirement": 4,
+      "expression": "m.settle(200,[{'id':'a','due':2,'every':3,'cents':50,'paused':true}],8).plans",
+      "expected": [
+        {
+          "id": "a",
+          "due": 2,
+          "every": 3,
+          "cents": 50,
+          "paused": true
+        }
+      ],
+      "group": "Edge"
+    },
+    {
+      "name": "Keep charging smaller plans",
+      "requirement": 4,
+      "expression": "m.settle(30,[{'id':'a','due':2,'every':3,'cents':50},{'id':'b','due':3,'every':2,'cents':30}],4).balance",
+      "expected": 0,
+      "group": "Core"
+    },
+    {
+      "name": "No overdraft",
+      "requirement": 4,
+      "expression": "m.settle(49,[{'id':'a','due':2,'every':3,'cents':50}],8).balance",
+      "expected": 49,
+      "group": "Edge"
+    },
+    {
+      "name": "Move only paid dates",
+      "requirement": 3,
+      "expression": "m.settle(125,[{'id':'a','due':2,'every':3,'cents':50}],9).plans[0].due",
+      "expected": 8,
+      "group": "Core"
+    },
+    {
+      "name": "Future plan",
+      "requirement": 2,
+      "expression": "m.settle(200,[{'id':'a','due':2,'every':3,'cents':50}],1).charges",
+      "expected": [],
+      "group": "Edge"
+    },
+    {
+      "name": "Empty wallet schedule",
+      "requirement": 1,
+      "expression": "m.settle(60,[],5).balance",
+      "expected": 60,
+      "group": "Edge"
+    },
+    {
+      "name": "Unchanged input order",
+      "requirement": 2,
+      "expression": "m.settle(300,[{'id':'b','due':3,'every':2,'cents':30},{'id':'a','due':2,'every':3,'cents':50}],5).plans.map(p=>p.id)",
+      "expected": [
+        "b",
+        "a"
+      ],
+      "group": "Regression"
+    },
+    {
+      "name": "Same-day retry",
+      "requirement": 5,
+      "expression": "(()=>{const p={id:'z',due:1,every:2,cents:5};const first=m.settle(25,[p],4);return m.settle(first.balance,first.plans,4).charges})()",
+      "expected": [],
+      "group": "Regression"
+    },
+    {
+      "name": "Preserve input objects",
+      "requirement": 5,
+      "expression": "(()=>{const p=Object.freeze({id:'z',due:1,every:2,cents:5});m.settle(25,Object.freeze([p]),4);return p.due})()",
+      "expected": 1,
+      "group": "Regression"
+    },
+    {
+      "name": "No debugging statements",
+      "requirement": 0,
+      "expression": "!/(?:debugger\\b|console\\.log\\s*\\()/.test(source)",
+      "expected": true,
+      "group": "Quality"
+    },
+    {
+      "name": "Keep lines within 120 characters",
+      "requirement": 0,
+      "expression": "source.split('\\n').every(line => line.length <= 120)",
+      "expected": true,
+      "group": "Maintenance"
+    }
+  ]
+}

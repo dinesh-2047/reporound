@@ -15,7 +15,14 @@ try {
   await page.waitForSelector('.entry')
   await page.waitForLoadState('networkidle')
   const urls = await page.locator('.entryTitle a').evaluateAll((links) => links.map((l) => l.href))
-  assert.equal(urls.length, 6)
+  const practice = ['issue-comments', 'movie-alerts', 'wallet-schedule']
+  const search = page.getByLabel('Search challenges')
+  await search.fill('Amazon')
+  const matches = await page
+    .locator('.entryTitle a')
+    .evaluateAll((links) => links.map((link) => link.pathname.split('/').pop()).sort())
+  assert.deepEqual(matches, practice)
+  await search.clear()
   const mark = page.locator('.cover h1 svg')
   await page.getByLabel('Open interactive demo').press('Enter')
   await page.waitForSelector('.demo')
@@ -82,7 +89,10 @@ try {
   assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'dark')
   await page.getByTitle('Table view').click()
   await page.waitForSelector('.listview')
-  await page.getByLabel('Search', { exact: true }).fill('Shipping')
+  const librarySearch = page.getByLabel('Search', { exact: true })
+  await librarySearch.fill('Amazon')
+  await page.waitForFunction((n) => document.querySelectorAll('.tile').length === n, practice.length)
+  await librarySearch.fill('Shipping')
   await page.waitForFunction(() => document.querySelectorAll('.tile').length === 1)
   await page.getByText('Shipping Rate Bug', { exact: true }).click()
   await page.getByText('Start practice', { exact: true }).waitFor()
@@ -101,9 +111,7 @@ try {
     assert.equal(inputs.size, 3)
   }
   assert.deepEqual(errors, [])
-  console.log(
-    'Hero, motion, sticky navigation, demo, menu, themes, bookmarks and all 18 examples passed.',
-  )
+  console.log(`Portal navigation, Amazon search and examples for all ${urls.length} challenges passed.`)
 } finally {
   await browser.close()
 }
