@@ -1,3 +1,4 @@
+import { hasServiceArt, ServiceArt } from './ServiceArt'
 const sprites: Record<string, string[]> = {
   'shipping-rates': [
     '       oo',
@@ -76,6 +77,7 @@ const sprites: Record<string, string[]> = {
   ],
 }
 export function Sprite({ name }: { name: string }) {
+  if (hasServiceArt(name)) return <ServiceArt name={name} className="sprite" />
   const pixels = sprites[name] || sprites.bot
   return (
     <svg aria-hidden className={'sprite sprite-' + name} viewBox="0 0 14 14" shapeRendering="crispEdges">

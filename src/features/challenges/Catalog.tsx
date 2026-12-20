@@ -116,7 +116,10 @@ export function Catalog(props: Props) {
       (!q('stack') || c.stack.includes(q('stack'))) &&
       (!q('category') || c.category.includes(q('category'))) &&
       (!q('status') || status(home, c) === q('status')) &&
-      [c.title, c.description, ...c.stack].join(' ').toLowerCase().includes(q('search').toLowerCase()),
+      [c.title, c.description, ...c.stack, ...c.category]
+        .join(' ')
+        .toLowerCase()
+        .includes(q('search').toLowerCase()),
   )
   const levels = ['Easy', 'Medium', 'Hard', 'Advanced']
   all.sort((a, b) =>
@@ -229,6 +232,9 @@ export function Detail({ home, c }: { home: Home; c: Card }) {
           ← Challenges / {c.stack.join(' + ')}
         </a>
         <h1>{c.title}</h1>
+        {c.category.includes('Amazon OA practice') && (
+          <small>Independent Amazon OA practice · Based on public candidate reports</small>
+        )}
         <p className="intro">{c.description}</p>
         <Examples key={c.slug} examples={c.examples} />
         <h2>Acceptance criteria</h2>

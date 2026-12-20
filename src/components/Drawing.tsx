@@ -1,3 +1,4 @@
+import { hasServiceArt, ServiceArt } from './ServiceArt'
 import Image from 'next/image'
 import sheet from '@/art/cases.png'
 
@@ -10,6 +11,12 @@ const drawings = [
   'job-queue',
 ]
 export function Drawing({ slug }: { slug: string }) {
+  if (hasServiceArt(slug))
+    return (
+      <span className="drawing">
+        <ServiceArt name={slug} />
+      </span>
+    )
   const index = Math.max(0, drawings.indexOf(slug))
   return (
     <span className="drawing" aria-hidden>

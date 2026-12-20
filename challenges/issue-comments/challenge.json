@@ -1,0 +1,219 @@
+{
+  "slug": "issue-comments",
+  "title": "Missing Ticket Comments",
+  "description": "Support agents see a success response after posting a comment, but the next page load loses it. Editing a comment can also change one on a different ticket. Repair the comment service.",
+  "difficulty": "Medium",
+  "stack": [
+    "JavaScript",
+    "Node.js"
+  ],
+  "category": [
+    "Backend",
+    "Bug Fixing",
+    "Amazon OA practice"
+  ],
+  "minutes": 40,
+  "entry": "src/comments.js",
+  "requirements": [
+    "comment(rows, request) returns {status, rows}. Each row has ticket, id, author and text. The request adds action, either POST or PATCH. IDs and authors are non-empty strings.",
+    "Trim text first. Return 400 for missing, non-string or blank text. On POST append the cleaned row and return 201. An existing (ticket, id) returns 409.",
+    "On PATCH return 404 when the pair is missing or 403 when the author does not match. Otherwise replace only the text, keep the row in place and return 200.",
+    "Return the original data on errors. Never mutate input rows or the request. The caller persists the returned rows for the next request."
+  ],
+  "hints": [
+    "Follow the rows returned by a successful POST. Where does the caller get its next snapshot?",
+    "Try two tickets with the same comment ID. Check the scope of both the lookup and the write.",
+    "Validate text before branching. Locate a row by ticket and ID together, then check its author before copying and replacing it."
+  ],
+  "explanation": "The write path returned the previous snapshot, and the edit path matched only the local ID. Scope lookup to one ticket, validate the author, and return a fresh array containing the cleaned change.",
+  "version": 1,
+  "published": true,
+  "start": "npm start",
+  "install": "",
+  "test": "npm test",
+  "allowAI": true,
+  "locked": [
+    "README.md",
+    "package.json",
+    "checks.mjs"
+  ],
+  "tests": [
+    {
+      "name": "Saved after posting",
+      "requirement": 2,
+      "expression": "m.comment([],{'action':'POST','ticket':'A','id':'1','author':'jo','text':'First'}).rows.length",
+      "expected": 1,
+      "group": "Core",
+      "example": {
+        "input": "const rows = []\ncomment(rows, {\n  action: 'POST', ticket: 'A', id: '1',\n  author: 'jo', text: 'First'\n}).rows.length",
+        "starter": 0,
+        "note": "The caller saves the returned rows. The new comment must be in that array.",
+        "order": 0
+      }
+    },
+    {
+      "name": "Reuse a local ID",
+      "requirement": 2,
+      "expression": "m.comment([{'ticket':'B','id':'1','author':'jo','text':'Other'}],{'action':'POST','ticket':'A','id':'1','author':'jo','text':'First'}).status",
+      "expected": 201,
+      "group": "Core",
+      "example": {
+        "input": "const rows = [{ticket:'B', id:'1', author:'jo', text:'Other'}]\ncomment(rows, {\n  action: 'POST', ticket: 'A', id: '1',\n  author: 'jo', text: 'First'\n}).status",
+        "starter": 409,
+        "note": "Ticket B already has comment 1. Ticket A can use that ID independently.",
+        "order": 1
+      }
+    },
+    {
+      "name": "Another author",
+      "requirement": 3,
+      "expression": "m.comment([{'ticket':'A','id':'1','author':'jo','text':'First'}],{'action':'PATCH','ticket':'A','id':'1','author':'sam','text':'First'}).status",
+      "expected": 403,
+      "group": "Core",
+      "example": {
+        "input": "const rows = [{ticket:'A', id:'1', author:'jo', text:'First'}]\ncomment(rows, {\n  action: 'PATCH', ticket: 'A', id: '1',\n  author: 'sam', text: 'First'\n}).status",
+        "starter": 200,
+        "note": "Only the author of the stored comment can edit it.",
+        "order": 2
+      }
+    },
+    {
+      "name": "Trim on creation",
+      "requirement": 2,
+      "expression": "m.comment([],{'action':'POST','ticket':'A','id':'1','author':'jo','text':' First '}).rows",
+      "expected": [
+        {
+          "ticket": "A",
+          "id": "1",
+          "author": "jo",
+          "text": "First"
+        }
+      ],
+      "group": "Core"
+    },
+    {
+      "name": "Duplicate on same ticket",
+      "requirement": 2,
+      "expression": "m.comment([{'ticket':'A','id':'1','author':'jo','text':'First'}],{'action':'POST','ticket':'A','id':'1','author':'jo','text':'Overwrite'}).status",
+      "expected": 409,
+      "group": "Edge"
+    },
+    {
+      "name": "Edit just one ticket",
+      "requirement": 3,
+      "expression": "m.comment([{'ticket':'B','id':'1','author':'jo','text':'Other'},{'ticket':'A','id':'1','author':'jo','text':'First'}],{'action':'PATCH','ticket':'A','id':'1','author':'jo','text':' Revised '}).rows",
+      "expected": [
+        {
+          "ticket": "B",
+          "id": "1",
+          "author": "jo",
+          "text": "Other"
+        },
+        {
+          "ticket": "A",
+          "id": "1",
+          "author": "jo",
+          "text": "Revised"
+        }
+      ],
+      "group": "Core"
+    },
+    {
+      "name": "Missing on this ticket",
+      "requirement": 3,
+      "expression": "m.comment([{'ticket':'B','id':'1','author':'jo','text':'Other'}],{'action':'PATCH','ticket':'A','id':'1','author':'jo','text':'First'}).status",
+      "expected": 404,
+      "group": "Edge"
+    },
+    {
+      "name": "Whitespace only",
+      "requirement": 2,
+      "expression": "m.comment([],{'action':'POST','ticket':'A','id':'1','author':'jo','text':'   '}).status",
+      "expected": 400,
+      "group": "Edge"
+    },
+    {
+      "name": "Reject non-string",
+      "requirement": 2,
+      "expression": "m.comment([{'ticket':'A','id':'1','author':'jo','text':'First'}],{'action':'PATCH','ticket':'A','id':'1','author':'jo','text':3}).status",
+      "expected": 400,
+      "group": "Edge"
+    },
+    {
+      "name": "Missing text",
+      "requirement": 2,
+      "expression": "m.comment([], {action:'POST',ticket:'A',id:'1',author:'jo'}).status",
+      "expected": 400,
+      "group": "Edge"
+    },
+    {
+      "name": "Preserve rejected edit",
+      "requirement": 4,
+      "expression": "m.comment([{'ticket':'A','id':'1','author':'jo','text':'First'}],{'action':'PATCH','ticket':'A','id':'1','author':'sam','text':'Oops'}).rows",
+      "expected": [
+        {
+          "ticket": "A",
+          "id": "1",
+          "author": "jo",
+          "text": "First"
+        }
+      ],
+      "group": "Regression"
+    },
+    {
+      "name": "Append in order",
+      "requirement": 2,
+      "expression": "m.comment([{'ticket':'B','id':'1','author':'jo','text':'Other'}],{'action':'POST','ticket':'A','id':'2','author':'jo','text':'First'}).rows",
+      "expected": [
+        {
+          "ticket": "B",
+          "id": "1",
+          "author": "jo",
+          "text": "Other"
+        },
+        {
+          "ticket": "A",
+          "id": "2",
+          "author": "jo",
+          "text": "First"
+        }
+      ],
+      "group": "Core"
+    },
+    {
+      "name": "Successful edit status",
+      "requirement": 3,
+      "expression": "m.comment([{'ticket':'A','id':'1','author':'jo','text':'First'}],{'action':'PATCH','ticket':'A','id':'1','author':'jo','text':'New'}).status",
+      "expected": 200,
+      "group": "Regression"
+    },
+    {
+      "name": "Create then edit",
+      "requirement": 4,
+      "expression": "(()=>{const r={ticket:'T',id:'2',author:'jo',text:'New'};const a=m.comment([],{...r,action:'POST'});return m.comment(a.rows,{...r,action:'PATCH',text:'Saved'}).rows[0]?.text})()",
+      "expected": "Saved",
+      "group": "Regression"
+    },
+    {
+      "name": "Frozen input",
+      "requirement": 4,
+      "expression": "(()=>{const row=Object.freeze({ticket:'T',id:'2',author:'jo',text:'Old'});const rows=Object.freeze([row]);return m.comment(rows,Object.freeze({...row,action:'PATCH',text:' New '})).rows[0].text})()",
+      "expected": "New",
+      "group": "Regression"
+    },
+    {
+      "name": "No debugging statements",
+      "requirement": 0,
+      "expression": "!/(?:debugger\\b|console\\.log\\s*\\()/.test(source)",
+      "expected": true,
+      "group": "Quality"
+    },
+    {
+      "name": "Keep lines within 120 characters",
+      "requirement": 0,
+      "expression": "source.split('\\n').every(line => line.length <= 120)",
+      "expected": true,
+      "group": "Maintenance"
+    }
+  ]
+}

@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import os from 'node:os'
 
-it('includes every public check in the editable file in all six exercises', () => {
+it('includes every public check in the editable file in every bundled exercise', () => {
   for (const c of templates) {
     expect(c.locked).not.toContain(casePath)
     const initial = publicCases(c.tests)
