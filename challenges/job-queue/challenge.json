@@ -1,0 +1,166 @@
+{
+  "slug": "job-queue",
+  "title": "Mini Job Queue",
+  "description": "A background export service floods an upstream API during busy periods. Implement scheduling, cancellation and bounded retries.",
+  "difficulty": "Hard",
+  "stack": [
+    "Node.js",
+    "JavaScript"
+  ],
+  "category": [
+    "Backend",
+    "Feature Implementation"
+  ],
+  "minutes": 75,
+  "entry": "src/queue.js",
+  "requirements": [
+    "Run jobs concurrently with at most limit active tasks, treating zero as one. Resolve run() to an object keyed by job ID.",
+    "Retry rejected or thrown work up to retries additional times. Store \"failed\" on exhaustion.",
+    "Start higher priority jobs first, preserving insertion order for ties.",
+    "Cancel pending jobs by ID, returning true only when removed. Empty runs return an empty object."
+  ],
+  "hints": [
+    "Think about how a fixed number of workers can share pending work.",
+    "Inspect the worker loop and cancel inside src/queue.js.",
+    "Consider which worker picks a task and whether a retry consumes another concurrency slot."
+  ],
+  "explanation": "Sort a stable pending list by priority. Let a bounded set of async workers drain the shared list, handling retries within a worker.",
+  "version": 1,
+  "published": true,
+  "start": "npm start",
+  "install": "",
+  "test": "npm test",
+  "allowAI": true,
+  "locked": [
+    "README.md",
+    "package.json",
+    "checks.mjs"
+  ],
+  "tests": [
+    {
+      "name": "Single worker",
+      "requirement": 1,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}fill();await q.run();return peak})()",
+      "expected": 1,
+      "group": "Core",
+      "example": {
+        "input": "queue(1)\n4 jobs, 5 ms each",
+        "starter": 4,
+        "note": "Count the most jobs running at the same time. With a single worker, each job waits for the previous one.",
+        "order": 0
+      }
+    },
+    {
+      "name": "Two workers",
+      "requirement": 1,
+      "expression": "(async()=>{const q=m.queue(2),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}fill();await q.run();return peak})()",
+      "expected": 2,
+      "group": "Core"
+    },
+    {
+      "name": "Zero limit",
+      "requirement": 1,
+      "expression": "(async()=>{const q=m.queue(0),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}fill();await q.run();return peak})()",
+      "expected": 1,
+      "group": "Edge"
+    },
+    {
+      "name": "Resolve return value",
+      "requirement": 1,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}q.add('a',async()=>7);return (await q.run()).a})()",
+      "expected": 7,
+      "group": "Regression"
+    },
+    {
+      "name": "Recover after retry",
+      "requirement": 2,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}q.add('a',()=>{if(n++===0)throw Error();return 2},0,1);return (await q.run()).a})()",
+      "expected": 2,
+      "group": "Core",
+      "example": {
+        "input": "queue(1)\nJob 'a' throws once, then returns 2\nRetries: 1",
+        "starter": "failed",
+        "note": "The result for job a should come from its successful second attempt.",
+        "order": 2
+      }
+    },
+    {
+      "name": "Respect retry limit",
+      "requirement": 2,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}q.add('a',async()=>{n++;throw Error()},0,2);await q.run();return n})()",
+      "expected": 3,
+      "group": "Edge",
+      "example": {
+        "input": "queue(1)\nJob 'a' always throws\nRetries: 2",
+        "starter": 1,
+        "note": "Count all attempts, including the first run and two retries.",
+        "order": 1
+      }
+    },
+    {
+      "name": "Persist failure",
+      "requirement": 2,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}q.add('a',()=>{throw Error()});return (await q.run()).a})()",
+      "expected": "failed",
+      "group": "Regression"
+    },
+    {
+      "name": "Priority order",
+      "requirement": 3,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}q.add('a',()=>seq.push(1));q.add('b',()=>seq.push(2),3);await q.run();return seq})()",
+      "expected": [
+        2,
+        1
+      ],
+      "group": "Core"
+    },
+    {
+      "name": "Stable order",
+      "requirement": 3,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}q.add('a',()=>seq.push(1));q.add('b',()=>seq.push(2));await q.run();return seq})()",
+      "expected": [
+        1,
+        2
+      ],
+      "group": "Regression"
+    },
+    {
+      "name": "Cancel pending job",
+      "requirement": 4,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}q.add('x',()=>3);q.cancel('x');return Object.keys(await q.run())})()",
+      "expected": [],
+      "group": "Core"
+    },
+    {
+      "name": "Cancel once",
+      "requirement": 4,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}q.add('x',()=>3);return [q.cancel('x'),q.cancel('x')]})()",
+      "expected": [
+        true,
+        false
+      ],
+      "group": "Core"
+    },
+    {
+      "name": "Empty run",
+      "requirement": 4,
+      "expression": "(async()=>{const q=m.queue(1),seq=[];let n=0,peak=0;function fill(){for(let i=0;i<4;i++)q.add(String(i),async()=>{peak=Math.max(peak,++n);await new Promise(r=>setTimeout(r,5));n--})}return await q.run()})()",
+      "expected": {},
+      "group": "Edge"
+    },
+    {
+      "name": "No debugger statements or console logs",
+      "requirement": 0,
+      "expression": "!/(?:debugger\\b|console\\.log\\s*\\()/.test(source)",
+      "expected": true,
+      "group": "Quality"
+    },
+    {
+      "name": "Keep lines within 120 characters",
+      "requirement": 0,
+      "expression": "source.split('\\n').every(line=>line.length<=120)",
+      "expected": true,
+      "group": "Maintenance"
+    }
+  ]
+}

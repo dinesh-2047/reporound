@@ -1,0 +1,170 @@
+{
+  "slug": "shipping-rates",
+  "title": "Shipping Rate Bug",
+  "description": "Checkout overcharges customers when a parcel weighs exactly 500 g. Fix the shipping calculator so every parcel gets the correct rate.",
+  "difficulty": "Easy",
+  "stack": [
+    "JavaScript"
+  ],
+  "category": [
+    "Backend",
+    "Bug Fixing"
+  ],
+  "minutes": 20,
+  "entry": "src/shipping.js",
+  "requirements": [
+    "Charge 500 cents for standard shipping or 900 for express. Default to standard when the method is omitted.",
+    "Include the first 500 g in the base price. Add 150 cents for each additional 500 g or part thereof.",
+    "Return 0 unless the weight in grams is a positive safe integer.",
+    "Return 0 for any method other than the strings “standard” and “express”."
+  ],
+  "hints": [
+    "Compare the prices for 499, 500 and 501 grams.",
+    "How many weight blocks does the base price already cover?",
+    "Round the number of blocks up before subtracting the included block. Validate inputs before looking up a rate."
+  ],
+  "explanation": "Count the started blocks of 500 g with Math.ceil(grams / 500), then subtract the one included in the base price. Validate the method and weight first.",
+  "version": 1,
+  "published": true,
+  "start": "npm start",
+  "install": "",
+  "test": "npm test",
+  "allowAI": true,
+  "locked": [
+    "README.md",
+    "package.json",
+    "checks.mjs"
+  ],
+  "tests": [
+    {
+      "name": "First 500 g",
+      "requirement": 2,
+      "expression": "m.shipping(500)",
+      "expected": 500,
+      "group": "Core",
+      "example": {
+        "input": "shipping(500)",
+        "starter": 650,
+        "note": "The base rate already covers exactly 500 g. Prices are in cents.",
+        "order": 0
+      }
+    },
+    {
+      "name": "Light parcel",
+      "requirement": 1,
+      "expression": "m.shipping(250)",
+      "expected": 500,
+      "group": "Core"
+    },
+    {
+      "name": "Express delivery",
+      "requirement": 1,
+      "expression": "m.shipping(300, 'express')",
+      "expected": 900,
+      "group": "Core"
+    },
+    {
+      "name": "One gram over",
+      "requirement": 2,
+      "expression": "m.shipping(501)",
+      "expected": 650,
+      "group": "Core",
+      "example": {
+        "input": "shipping(501)",
+        "starter": 650,
+        "note": "The extra gram starts a second block and adds 150 cents.",
+        "order": 1
+      }
+    },
+    {
+      "name": "Two full blocks",
+      "requirement": 2,
+      "expression": "m.shipping(1000)",
+      "expected": 650,
+      "group": "Core"
+    },
+    {
+      "name": "Additional express blocks",
+      "requirement": 2,
+      "expression": "m.shipping(1250, 'express')",
+      "expected": 1200,
+      "group": "Core"
+    },
+    {
+      "name": "Zero weight",
+      "requirement": 3,
+      "expression": "m.shipping(0)",
+      "expected": 0,
+      "group": "Edge",
+      "example": {
+        "input": "shipping(0)",
+        "starter": 500,
+        "note": "A parcel must weigh at least one gram.",
+        "order": 2
+      }
+    },
+    {
+      "name": "Fractional weight",
+      "requirement": 3,
+      "expression": "m.shipping(120.5)",
+      "expected": 0,
+      "group": "Edge"
+    },
+    {
+      "name": "Non-finite weight",
+      "requirement": 3,
+      "expression": "m.shipping(Infinity)",
+      "expected": 0,
+      "group": "Edge"
+    },
+    {
+      "name": "Unsafe integer",
+      "requirement": 3,
+      "expression": "m.shipping(2**53)",
+      "expected": 0,
+      "group": "Edge"
+    },
+    {
+      "name": "Unknown shipping method",
+      "requirement": 4,
+      "expression": "m.shipping(250, 'priority')",
+      "expected": 0,
+      "group": "Edge"
+    },
+    {
+      "name": "Non-string method",
+      "requirement": 4,
+      "expression": "m.shipping(250, ['standard'])",
+      "expected": 0,
+      "group": "Edge"
+    },
+    {
+      "name": "Negative weight",
+      "requirement": 3,
+      "expression": "m.shipping(-5)",
+      "expected": 0,
+      "group": "Regression"
+    },
+    {
+      "name": "Explicit standard rate",
+      "requirement": 1,
+      "expression": "m.shipping(499, 'standard')",
+      "expected": 500,
+      "group": "Regression"
+    },
+    {
+      "name": "No debugger statements or console logs",
+      "requirement": 0,
+      "expression": "!/(?:debugger\\b|console\\.log\\s*\\()/.test(source)",
+      "expected": true,
+      "group": "Quality"
+    },
+    {
+      "name": "Keep lines within 120 characters",
+      "requirement": 0,
+      "expression": "source.split('\\n').every(line=>line.length<=120)",
+      "expected": true,
+      "group": "Maintenance"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "name": "product-search",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "vite --host 0.0.0.0",
+    "dev": "npm start",
+    "test": "node checks.mjs"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "vite": "6.4.1"
+  }
+}

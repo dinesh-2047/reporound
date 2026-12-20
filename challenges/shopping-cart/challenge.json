@@ -1,0 +1,156 @@
+{
+  "slug": "shopping-cart",
+  "title": "Broken Shopping Cart",
+  "description": "Customers see a different total after updating a basket. Repair the checkout calculations before the weekend sale.",
+  "difficulty": "Easy",
+  "stack": [
+    "JavaScript"
+  ],
+  "category": [
+    "Frontend",
+    "Bug Fixing"
+  ],
+  "minutes": 30,
+  "entry": "src/cart.js",
+  "requirements": [
+    "Set an existing item quantity by SKU without changing the original cart. Ignore unknown SKUs.",
+    "Zero removes a line. Ignore negative, fractional and non-finite quantities.",
+    "Apply a percentage discount between 0 and 100. Clamp out-of-range percentages.",
+    "Return the subtotal in whole cents after the discount. Round once at the end."
+  ],
+  "hints": [
+    "Separate immutable updates from price calculations.",
+    "Trace the two exports in src/cart.js with a one-item basket.",
+    "Check the difference between replacement and increment. At what stage should rounding happen?"
+  ],
+  "explanation": "Keep the input array untouched and handle removals separately. Sum the price times quantity, then discount and round the basket once.",
+  "version": 1,
+  "published": true,
+  "start": "npm start",
+  "install": "",
+  "test": "npm test",
+  "allowAI": true,
+  "locked": [
+    "README.md",
+    "package.json",
+    "checks.mjs"
+  ],
+  "tests": [
+    {
+      "name": "Replace quantity",
+      "requirement": 1,
+      "expression": "m.update([{sku:'a',qty:2}],'a',4)[0].qty",
+      "expected": 4,
+      "group": "Core",
+      "example": {
+        "input": "const cart = [{sku: 'a', qty: 2}]\nupdate(cart, 'a', 4)[0].qty",
+        "starter": 6,
+        "note": "The customer sets the quantity to 4. Adding 4 to the old quantity would give 6.",
+        "order": 0
+      }
+    },
+    {
+      "name": "Remove an item",
+      "requirement": 2,
+      "expression": "m.update([{sku:'a',qty:2}],'a',0).length",
+      "expected": 0,
+      "group": "Core",
+      "example": {
+        "input": "const cart = [{sku: 'a', qty: 2}]\nupdate(cart, 'a', 0).length",
+        "starter": 1,
+        "note": "A quantity of zero removes the only item. The output is the number of cart lines.",
+        "order": 1
+      }
+    },
+    {
+      "name": "Reject negatives",
+      "requirement": 2,
+      "expression": "m.update([{sku:'a',qty:2}],'a',-1)[0].qty",
+      "expected": 2,
+      "group": "Edge"
+    },
+    {
+      "name": "Ignore fractions",
+      "requirement": 2,
+      "expression": "m.update([{sku:'a',qty:2}],'a',1.5)[0].qty",
+      "expected": 2,
+      "group": "Edge"
+    },
+    {
+      "name": "Handle unknown SKU",
+      "requirement": 1,
+      "expression": "m.update([{sku:'a',qty:2}],'b',5)[0].qty",
+      "expected": 2,
+      "group": "Regression"
+    },
+    {
+      "name": "Do not mutate input",
+      "requirement": 1,
+      "expression": "(()=>{const a=[{sku:'a',qty:2}];m.update(a,'a',9);return a[0].qty})()",
+      "expected": 2,
+      "group": "Regression"
+    },
+    {
+      "name": "Calculate a line total",
+      "requirement": 4,
+      "expression": "m.total([{qty:3,price:199}])",
+      "expected": 597,
+      "group": "Core"
+    },
+    {
+      "name": "Apply percentage",
+      "requirement": 3,
+      "expression": "m.total([{qty:2,price:100}],10)",
+      "expected": 180,
+      "group": "Core",
+      "example": {
+        "input": "total([{qty: 2, price: 100}], 10)",
+        "starter": 90,
+        "note": "Two items cost 200 cents before the 10% discount. The discount is 20 cents.",
+        "order": 2
+      }
+    },
+    {
+      "name": "Clamp high discount",
+      "requirement": 3,
+      "expression": "m.total([{qty:1,price:200}],140)",
+      "expected": 0,
+      "group": "Edge"
+    },
+    {
+      "name": "Clamp low discount",
+      "requirement": 3,
+      "expression": "m.total([{qty:1,price:200}],-5)",
+      "expected": 200,
+      "group": "Edge"
+    },
+    {
+      "name": "Round basket once",
+      "requirement": 4,
+      "expression": "m.total([{qty:1,price:3},{qty:1,price:3}],50)",
+      "expected": 3,
+      "group": "Core"
+    },
+    {
+      "name": "Empty basket",
+      "requirement": 4,
+      "expression": "m.total([])",
+      "expected": 0,
+      "group": "Regression"
+    },
+    {
+      "name": "No debugger statements or console logs",
+      "requirement": 0,
+      "expression": "!/(?:debugger\\b|console\\.log\\s*\\()/.test(source)",
+      "expected": true,
+      "group": "Quality"
+    },
+    {
+      "name": "Keep lines within 120 characters",
+      "requirement": 0,
+      "expression": "source.split('\\n').every(line=>line.length<=120)",
+      "expected": true,
+      "group": "Maintenance"
+    }
+  ]
+}

@@ -1,0 +1,154 @@
+{
+  "slug": "inventory",
+  "title": "Inventory Reservation System",
+  "description": "Two buyers can reserve the final seat at the same time. Repair a short-lived reservation service with an injectable clock.",
+  "difficulty": "Hard",
+  "stack": [
+    "Node.js",
+    "JavaScript"
+  ],
+  "category": [
+    "Backend",
+    "Bug Fixing"
+  ],
+  "minutes": 60,
+  "entry": "src/inventory.js",
+  "requirements": [
+    "Reserve positive integer units up to available stock, returning a boolean. Reject nonpositive TTL values.",
+    "Concurrent requests must never oversell. Identical active retries succeed once without charging twice. Conflicting retries fail.",
+    "Expire reservations at their deadline in milliseconds using now(). Allow reuse after expiry.",
+    "Release returns true once for an active ID. Restore stock once."
+  ],
+  "hints": [
+    "Identify the invariant between stock and active reservations.",
+    "Trace reserve across its await boundary.",
+    "What could another request see between the stock check and the deduction?"
+  ],
+  "explanation": "Synchronize the in-memory check and deduction. Remove expired holds before reading availability and restore units once per release.",
+  "version": 1,
+  "published": true,
+  "start": "npm start",
+  "install": "",
+  "test": "npm test",
+  "allowAI": true,
+  "locked": [
+    "README.md",
+    "package.json",
+    "checks.mjs"
+  ],
+  "tests": [
+    {
+      "name": "Reserve units",
+      "requirement": 1,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);return await s.reserve('a',2)})()",
+      "expected": true,
+      "group": "Regression"
+    },
+    {
+      "name": "Reject zero",
+      "requirement": 1,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);return await s.reserve('a',0)})()",
+      "expected": false,
+      "group": "Edge",
+      "example": {
+        "input": "const s = inventory(2)\nawait s.reserve('a', 0)",
+        "starter": true,
+        "note": "Reservations must request a positive whole number of units.",
+        "order": 1
+      }
+    },
+    {
+      "name": "Reject fractions",
+      "requirement": 1,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);return await s.reserve('a',0.5)})()",
+      "expected": false,
+      "group": "Edge"
+    },
+    {
+      "name": "Reject overbooking",
+      "requirement": 1,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);return await s.reserve('a',3)})()",
+      "expected": false,
+      "group": "Regression"
+    },
+    {
+      "name": "Check expiry interval",
+      "requirement": 1,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);return await s.reserve('a',1,-1)})()",
+      "expected": false,
+      "group": "Edge"
+    },
+    {
+      "name": "Competing buyers",
+      "requirement": 2,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);return (await Promise.all([s.reserve('a',2),s.reserve('b',2)])).filter(Boolean).length})()",
+      "expected": 1,
+      "group": "Core",
+      "example": {
+        "input": "const s = inventory(2)\nconst ok = await Promise.all([\n  s.reserve('a', 2),\n  s.reserve('b', 2)\n])\nok.filter(Boolean).length",
+        "starter": 2,
+        "note": "Only one buyer can reserve both remaining units. Count the successful reservations.",
+        "order": 0
+      }
+    },
+    {
+      "name": "Safe retries",
+      "requirement": 2,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);await s.reserve('a',1);await s.reserve('a',1);return s.available()})()",
+      "expected": 1,
+      "group": "Core",
+      "example": {
+        "input": "const s = inventory(2)\nawait s.reserve('a', 1)\nawait s.reserve('a', 1)\ns.available()",
+        "starter": 0,
+        "note": "Retrying the same reservation should leave one unit available.",
+        "order": 2
+      }
+    },
+    {
+      "name": "Reject conflicting retry",
+      "requirement": 2,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);await s.reserve('a',2);return await s.reserve('a',1)})()",
+      "expected": false,
+      "group": "Core"
+    },
+    {
+      "name": "Restore at deadline",
+      "requirement": 3,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);await s.reserve('a',2,5);t=5;return s.available()})()",
+      "expected": 2,
+      "group": "Core"
+    },
+    {
+      "name": "Reuse after expiry",
+      "requirement": 3,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);await s.reserve('a',2,5);t=8;return await s.reserve('a',2)})()",
+      "expected": true,
+      "group": "Core"
+    },
+    {
+      "name": "Release exactly once",
+      "requirement": 4,
+      "expression": "(async()=>{let t=0;const s=m.inventory(2,()=>t);await s.reserve('a',1);return [s.release('a'),s.release('a'),s.available()]})()",
+      "expected": [
+        true,
+        false,
+        2
+      ],
+      "group": "Regression"
+    },
+    {
+      "name": "No debugger statements or console logs",
+      "requirement": 0,
+      "expression": "!/(?:debugger\\b|console\\.log\\s*\\()/.test(source)",
+      "expected": true,
+      "group": "Quality"
+    },
+    {
+      "name": "Keep lines within 120 characters",
+      "requirement": 0,
+      "expression": "source.split('\\n').every(line=>line.length<=120)",
+      "expected": true,
+      "group": "Maintenance"
+    }
+  ]
+}

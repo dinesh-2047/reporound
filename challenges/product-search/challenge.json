@@ -1,0 +1,160 @@
+{
+  "slug": "product-search",
+  "title": "React Infinite Product Search",
+  "description": "A React storefront shows the wrong products when shoppers type quickly. Repair the controller consumed by the TypeScript view.",
+  "difficulty": "Medium",
+  "stack": [
+    "React",
+    "JavaScript",
+    "TypeScript"
+  ],
+  "category": [
+    "Frontend",
+    "Performance Optimization"
+  ],
+  "minutes": 50,
+  "entry": "src/search.js",
+  "requirements": [
+    "Debounce searches by wait milliseconds. Skip repeated queries and cancel timers on dispose.",
+    "Ignore older responses after switching queries or disposing.",
+    "Load numbered pages starting at 1. Append items, reset on a new query and ignore more before the first page or while busy.",
+    "Emit loading and final states with items, loading and error. Surface fetch failures."
+  ],
+  "hints": [
+    "Two requests may finish in a different order from when they started.",
+    "Inspect the controller in src/search.js and the effect cleanup in src/App.tsx.",
+    "How could a completed request know which query was current when it started?"
+  ],
+  "explanation": "Track the current request generation and ignore stale results. Cancel pending delays when input changes. Append pages only after a successful response.",
+  "version": 1,
+  "published": true,
+  "start": "npm start",
+  "install": "npm install --no-audit --no-fund",
+  "test": "npm test",
+  "allowAI": true,
+  "locked": [
+    "README.md",
+    "package.json",
+    "checks.mjs"
+  ],
+  "tests": [
+    {
+      "name": "Debounce typing",
+      "requirement": 1,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('a');s.search('b');await tick();return calls.length})()",
+      "expected": 1,
+      "group": "Core",
+      "example": {
+        "input": "search('a')\nsearch('b')\nWait 15 ms",
+        "starter": 2,
+        "note": "Both keystrokes arrive within the 2 ms debounce window. Count requests to the mock API.",
+        "order": 1
+      }
+    },
+    {
+      "name": "Skip identical queries",
+      "requirement": 1,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('a');await tick();s.search('a');await tick();return calls.length})()",
+      "expected": 1,
+      "group": "Core"
+    },
+    {
+      "name": "Cancel pending work",
+      "requirement": 1,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('a');s.dispose();await tick();return calls.length})()",
+      "expected": 0,
+      "group": "Edge",
+      "example": {
+        "input": "search('a')\ndispose()\nWait 15 ms",
+        "starter": 1,
+        "note": "Disposing before the debounce timer fires should prevent any API request.",
+        "order": 2
+      }
+    },
+    {
+      "name": "Ignore old response",
+      "requirement": 2,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('slow');await tick();s.search('b');await tick();release();await tick();return last.items})()",
+      "expected": [
+        "b1"
+      ],
+      "group": "Core"
+    },
+    {
+      "name": "Append results",
+      "requirement": 3,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('a');await tick();await s.more();return last.items})()",
+      "expected": [
+        "a1",
+        "a2"
+      ],
+      "group": "Core",
+      "example": {
+        "input": "search('a')\nWait for page 1\nawait more()",
+        "starter": [
+          "a2"
+        ],
+        "note": "The mock API returns one item per page. Keep the first result when the next page arrives.",
+        "order": 0
+      }
+    },
+    {
+      "name": "Advance page",
+      "requirement": 3,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('a');await tick();await s.more();await s.more();return calls.at(-1)})()",
+      "expected": "a3",
+      "group": "Core"
+    },
+    {
+      "name": "Reset page",
+      "requirement": 3,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('a');await tick();await s.more();s.search('b');await tick();return last.items})()",
+      "expected": [
+        "b1"
+      ],
+      "group": "Regression"
+    },
+    {
+      "name": "Avoid empty loads",
+      "requirement": 3,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);await s.more();return calls.length})()",
+      "expected": 0,
+      "group": "Edge"
+    },
+    {
+      "name": "Show loading",
+      "requirement": 4,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('slow');await tick();return last.loading})()",
+      "expected": true,
+      "group": "Regression"
+    },
+    {
+      "name": "Display failure",
+      "requirement": 4,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('bad');await tick();return last.error})()",
+      "expected": "Offline",
+      "group": "Core"
+    },
+    {
+      "name": "Finish loading",
+      "requirement": 4,
+      "expression": "(async()=>{let last,release;const calls=[],tick=()=>new Promise(r=>setTimeout(r,15));const s=m.createSearch(async(q,p)=>{calls.push(q+p);if(q==='slow')await new Promise(r=>release=r);if(q==='bad')throw Error('Offline');return [q+p]},state=>last=state,2);s.search('a');await tick();return last.loading})()",
+      "expected": false,
+      "group": "Regression"
+    },
+    {
+      "name": "No debugger statements or console logs",
+      "requirement": 0,
+      "expression": "!/(?:debugger\\b|console\\.log\\s*\\()/.test(source)",
+      "expected": true,
+      "group": "Quality"
+    },
+    {
+      "name": "Keep lines within 120 characters",
+      "requirement": 0,
+      "expression": "source.split('\\n').every(line=>line.length<=120)",
+      "expected": true,
+      "group": "Maintenance"
+    }
+  ]
+}

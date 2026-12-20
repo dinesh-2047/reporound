@@ -1,0 +1,160 @@
+{
+  "slug": "orders-api",
+  "title": "Express Order Management API",
+  "description": "Customer support reports duplicate orders after retries. Bring a small shop API back in line with its contract.",
+  "difficulty": "Medium",
+  "stack": [
+    "Node.js",
+    "Express.js"
+  ],
+  "category": [
+    "Backend",
+    "API Development"
+  ],
+  "minutes": 45,
+  "entry": "src/app.js",
+  "requirements": [
+    "POST /orders accepts a JSON order with a nonempty string id, sku and positive integer qty. Invalid id or qty returns 400.",
+    "Only pen is available, up to five units per order. Return 422 for unavailable requests.",
+    "Return 201 with the created order or 409 for a repeated id. Do not overwrite.",
+    "GET /orders returns the list. GET /orders/:id returns the saved object or 404."
+  ],
+  "hints": [
+    "Make retries safe by considering the identity of each order.",
+    "Follow the middleware chain into the routes in src/app.js.",
+    "Check what Map.set does with an existing key and when validation happens."
+  ],
+  "explanation": "Validate the payload and stock before touching the map. Read the existing order before adding another with that ID.",
+  "version": 1,
+  "published": true,
+  "start": "npm start",
+  "install": "npm install --no-audit --no-fund",
+  "test": "npm test",
+  "allowAI": true,
+  "locked": [
+    "README.md",
+    "package.json",
+    "checks.mjs"
+  ],
+  "tests": [
+    {
+      "name": "New order",
+      "requirement": 1,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [{\"id\":\"A\",\"sku\":\"pen\",\"qty\":1}]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return response.status}finally{server.close()}})()",
+      "expected": 201,
+      "group": "Core",
+      "example": {
+        "input": "POST /orders\n{\"id\":\"A\",\"sku\":\"pen\",\"qty\":1}",
+        "starter": 200,
+        "note": "Return HTTP 201 when a valid order is created.",
+        "order": 0
+      }
+    },
+    {
+      "name": "Missing id",
+      "requirement": 1,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [{\"sku\":\"pen\",\"qty\":1}]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return response.status}finally{server.close()}})()",
+      "expected": 400,
+      "group": "Core",
+      "example": {
+        "input": "POST /orders\n{\"sku\":\"pen\",\"qty\":1}",
+        "starter": 200,
+        "note": "A missing order ID is a bad request. Return HTTP 400.",
+        "order": 1
+      }
+    },
+    {
+      "name": "Zero units",
+      "requirement": 1,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [{\"id\":\"A\",\"sku\":\"pen\",\"qty\":0}]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return response.status}finally{server.close()}})()",
+      "expected": 400,
+      "group": "Edge"
+    },
+    {
+      "name": "Fractional units",
+      "requirement": 1,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [{\"id\":\"A\",\"sku\":\"pen\",\"qty\":1.5}]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return response.status}finally{server.close()}})()",
+      "expected": 400,
+      "group": "Edge"
+    },
+    {
+      "name": "Unknown product",
+      "requirement": 2,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [{\"id\":\"A\",\"sku\":\"chair\",\"qty\":1}]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return response.status}finally{server.close()}})()",
+      "expected": 422,
+      "group": "Core"
+    },
+    {
+      "name": "Stock limit",
+      "requirement": 2,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [{\"id\":\"A\",\"sku\":\"pen\",\"qty\":6}]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return response.status}finally{server.close()}})()",
+      "expected": 422,
+      "group": "Core"
+    },
+    {
+      "name": "Reject retries",
+      "requirement": 3,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [{\"id\":\"A\",\"sku\":\"pen\",\"qty\":1},{\"id\":\"A\",\"sku\":\"pen\",\"qty\":1}]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return response.status}finally{server.close()}})()",
+      "expected": 409,
+      "group": "Core",
+      "example": {
+        "input": "POST /orders twice\n{\"id\":\"A\",\"sku\":\"pen\",\"qty\":1}",
+        "starter": 200,
+        "note": "The second request conflicts with the existing order. Its HTTP status should be 409.",
+        "order": 2
+      }
+    },
+    {
+      "name": "Fetch by id",
+      "requirement": 4,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [{\"id\":\"A\",\"sku\":\"pen\",\"qty\":1},\"/orders/A\"]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return await response.json()}finally{server.close()}})()",
+      "expected": {
+        "id": "A",
+        "sku": "pen",
+        "qty": 1
+      },
+      "group": "Core"
+    },
+    {
+      "name": "Missing order",
+      "requirement": 4,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [\"/orders/B\"]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return response.status}finally{server.close()}})()",
+      "expected": 404,
+      "group": "Core"
+    },
+    {
+      "name": "Empty list",
+      "requirement": 4,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [\"/orders\"]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return await response.json()}finally{server.close()}})()",
+      "expected": [],
+      "group": "Regression"
+    },
+    {
+      "name": "Preserve original",
+      "requirement": 3,
+      "expression": "(async()=>{const server=m.createApp().listen(0,'127.0.0.1');await new Promise(ok=>server.once('listening',ok));try{let response;for(const item of [{\"id\":\"A\",\"sku\":\"pen\",\"qty\":1},{\"id\":\"A\",\"sku\":\"pen\",\"qty\":3},\"/orders\"]){const isGet=typeof item==='string';response=await fetch('http://127.0.0.1:'+server.address().port+(isGet?item:'/orders'),isGet?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)})}return await response.json()}finally{server.close()}})()",
+      "expected": [
+        {
+          "id": "A",
+          "sku": "pen",
+          "qty": 1
+        }
+      ],
+      "group": "Regression"
+    },
+    {
+      "name": "No debugger statements or console logs",
+      "requirement": 0,
+      "expression": "!/(?:debugger\\b|console\\.log\\s*\\()/.test(source)",
+      "expected": true,
+      "group": "Quality"
+    },
+    {
+      "name": "Keep lines within 120 characters",
+      "requirement": 0,
+      "expression": "source.split('\\n').every(line=>line.length<=120)",
+      "expected": true,
+      "group": "Maintenance"
+    }
+  ]
+}
