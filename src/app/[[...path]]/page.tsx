@@ -221,7 +221,8 @@ function Site() {
                 onClick={async () => (await import('next-auth/react')).signIn(v, { callbackUrl: next })}
                 key={v}
               >
-                Continue with {v}
+                {v === 'github' && <GitHubIcon />}
+                Continue with {v === 'github' ? 'GitHub' : v === 'google' ? 'Google' : v}
               </button>
             ))}
             {!h.providers.length && (
